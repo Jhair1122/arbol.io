@@ -1,0 +1,763 @@
+html_content = """<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Árbol de Decisión - Algoritmo ID3</title>
+    <style>
+        :root {
+            --primary: #1e293b;
+            --primary-light: #334155;
+            --accent: #2563eb;
+            --accent-light: #dbeafe;
+            --success: #059669;
+            --success-light: #d1fae5;
+            --danger: #dc2626;
+            --danger-light: #fee2e2;
+            --warning: #d97706;
+            --warning-light: #fef3c7;
+            --bg-page: #f1f5f9;
+            --bg-slide: #ffffff;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-page);
+            color: var(--text-main);
+            padding-bottom: 60px;
+        }
+
+        /* Top Toolbar */
+        .toolbar {
+            background-color: var(--primary);
+            color: #ffffff;
+            padding: 12px 24px;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+        }
+
+        .toolbar-title {
+            font-size: 14px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        .controls {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .btn {
+            background-color: var(--primary-light);
+            color: white;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn:hover {
+            background-color: var(--accent);
+        }
+
+        .btn-active {
+            background-color: var(--accent);
+        }
+
+        .slide-counter {
+            font-size: 14px;
+            font-weight: 500;
+            min-width: 140px;
+            text-align: center;
+        }
+
+        /* Presentation Container */
+        .presentation-container {
+            max-width: 1100px;
+            margin: 30px auto;
+            padding: 0 20px;
+        }
+
+        /* Slide Style */
+        .slide {
+            background-color: var(--bg-slide);
+            border-radius: 12px;
+            box-shadow: 0 10px 25px -5px rgba(0,0,0,0.05), 0 8px 10px -6px rgba(0,0,0,0.05);
+            padding: 40px 50px;
+            min-height: 620px;
+            position: relative;
+            margin-bottom: 40px;
+            display: none; /* Controlled by JS */
+            border: 1px solid var(--border);
+        }
+
+        /* Mode Switcher Rules */
+        body.mode-scroll .slide {
+            display: block !important;
+        }
+        body.mode-presentation .slide.active {
+            display: block !important;
+        }
+
+        /* Slide Footer */
+        .slide-footer {
+            position: absolute;
+            bottom: 25px;
+            left: 50px;
+            right: 50px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 1px solid var(--border);
+            padding-top: 15px;
+            color: var(--text-muted);
+            font-size: 12px;
+        }
+
+        /* Typography & Components */
+        .slide-header {
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            font-size: 38px;
+            color: var(--primary);
+            font-weight: 800;
+            margin-bottom: 8px;
+            line-height: 1.2;
+        }
+
+        h2 {
+            font-size: 26px;
+            color: var(--primary);
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+
+        .subtitle {
+            font-size: 16px;
+            color: var(--text-muted);
+            font-weight: 400;
+        }
+
+        /* Slide 1 Specifics */
+        .slide-title-page {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: flex-start;
+            height: 480px;
+        }
+
+        .slide-title-page h1 {
+            font-size: 54px;
+            margin-bottom: 16px;
+            color: var(--primary);
+            border-left: 6px solid var(--accent);
+            padding-left: 20px;
+        }
+
+        .slide-title-page .subtitle {
+            font-size: 20px;
+            margin-bottom: 40px;
+            padding-left: 26px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            width: 100%;
+            padding-left: 26px;
+        }
+
+        .stat-box {
+            background-color: var(--bg-page);
+            padding: 16px;
+            border-radius: 8px;
+            text-align: center;
+            border: 1px solid var(--border);
+        }
+
+        .stat-value {
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 4px;
+        }
+
+        .stat-label {
+            font-size: 13px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        /* Data Tables */
+        .table-container {
+            width: 100%;
+            overflow-x: auto;
+            margin-top: 15px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 14px;
+        }
+
+        th {
+            background-color: var(--primary);
+            color: white;
+            padding: 10px 14px;
+            font-weight: 600;
+        }
+
+        td {
+            padding: 8px 14px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        tr:nth-child(even) td {
+            background-color: #fafafa;
+        }
+
+        /* Status Badges */
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-weight: 600;
+            font-size: 12px;
+        }
+
+        .badge-yes {
+            background-color: var(--success-light);
+            color: var(--success);
+        }
+
+        .badge-no {
+            background-color: var(--danger-light);
+            color: var(--danger);
+        }
+
+        .badge-neutral {
+            background-color: var(--accent-light);
+            color: var(--accent);
+        }
+
+        /* Slide 3 - Entropy calculations layout */
+        .entropy-section {
+            background-color: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 25px;
+        }
+
+        .entropy-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            border-bottom: 2px solid var(--border);
+            padding-bottom: 8px;
+        }
+
+        .entropy-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .math-block {
+            font-family: "Times New Roman", Times, serif;
+            font-size: 17px;
+            font-weight: bold;
+            color: #1e3a8a;
+            padding: 8px 0;
+        }
+
+        .math-inline {
+            font-family: "Times New Roman", Times, serif;
+            font-style: italic;
+            font-weight: bold;
+        }
+
+        .attributes-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+
+        .attribute-card {
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+        }
+
+        .attribute-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .attribute-name {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--accent);
+        }
+
+        .gain-badge {
+            background-color: var(--warning-light);
+            color: var(--warning);
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-weight: 700;
+            font-size: 13px;
+        }
+
+        .summary-row td {
+            font-weight: 600;
+            background-color: #f8fafc !important;
+            color: var(--primary);
+        }
+
+        /* Slide 4 - Final Result Specifics */
+        .winner-card {
+            background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+            border: 2px solid var(--accent);
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 30px;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .winner-icon {
+            font-size: 48px;
+        }
+
+        .winner-details h3 {
+            font-size: 22px;
+            color: var(--primary);
+            margin-bottom: 4px;
+        }
+
+        .winner-details p {
+            color: var(--text-muted);
+            font-size: 15px;
+        }
+
+        .highlight-row {
+            background-color: #ecfdf5 !important;
+            font-weight: 600;
+        }
+        
+        .highlight-row td {
+            background-color: #ecfdf5 !important;
+            border-top: 1px solid #10b981;
+            border-bottom: 1px solid #10b981;
+        }
+
+        /* Print optimization */
+        @media print {
+            .toolbar { display: none; }
+            body { background-color: white; padding-bottom: 0; }
+            .presentation-container { max-width: 100%; width: 100%; padding: 0; margin: 0; }
+            .slide { 
+                display: block !important; 
+                page-break-after: always; 
+                box-shadow: none; 
+                border: none;
+                padding: 20px 0;
+                min-height: auto;
+            }
+            .slide-footer { position: static; margin-top: 30px; }
+        }
+    </style>
+</head>
+<body class="mode-presentation">
+
+    <!-- Top Navigation Toolbar -->
+    <div class="toolbar">
+        <div class="toolbar-title">PRESENTACIÓN: ALGORITMO ID3 (ÁRBOL DE DECISIÓN)</div>
+        <div class="controls">
+            <button class="btn" id="btn-prev" onclick="changeSlide(-1)">◀ Anterior</button>
+            <div class="slide-counter" id="slide-indicator">Diapositiva 1 de 4</div>
+            <button class="btn" id="btn-next" onclick="changeSlide(1)">Siguiente ▶</button>
+            <span style="color: #475569; margin: 0 10px;">|</span>
+            <button class="btn btn-active" id="mode-pres" onclick="setMode('presentation')">Modo Diapositivas</button>
+            <button class="btn" id="mode-scroll" onclick="setMode('scroll')">Ver Todo la Página</button>
+        </div>
+    </div>
+
+    <div class="presentation-container">
+
+        <!-- SLIDE 1: TITLE SLIDE -->
+        <div class="slide active" id="slide-1">
+            <div class="slide-title-page">
+                <h1>Árbol de Decisión</h1>
+                <div class="subtitle">Algoritmo ID3 &middot; Cálculo de Entropía y Ganancia de Información</div>
+                
+                <div class="stats-grid">
+                    <div class="stat-box">
+                        <div class="stat-value">15</div>
+                        <div class="stat-label">Registros Totales</div>
+                    </div>
+                    <div class="stat-box" style="border-bottom: 3px solid var(--success);">
+                        <div class="stat-value" style="color: var(--success);">10</div>
+                        <div class="stat-label">Préstamo Sí</div>
+                    </div>
+                    <div class="stat-box" style="border-bottom: 3px solid var(--danger);">
+                        <div class="stat-value" style="color: var(--danger);">5</div>
+                        <div class="stat-label">Préstamo No</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-value">4</div>
+                        <div class="stat-label">Atributos</div>
+                    </div>
+                </div>
+            </div>
+            <div class="slide-footer">
+                <span>Ingeniería de Software con IA &middot; SENATI</span>
+                <span>2025</span>
+            </div>
+        </div>
+
+        <!-- SLIDE 2: DATASET -->
+        <div class="slide" id="slide-2">
+            <div class="slide-header">
+                <h2>Dataset de Entrenamiento</h2>
+                <div class="subtitle">15 registros &middot; 4 atributos &middot; 1 clase</div>
+            </div>
+            
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Ingreso</th>
+                            <th>Empleo</th>
+                            <th>Historial</th>
+                            <th>Deuda</th>
+                            <th>Préstamo (Clase)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>1</td><td>Alto</td><td>Estable</td><td>Bueno</td><td>Baja</td><td><span class="badge badge-yes">Sí</span></td></tr>
+                        <tr><td>2</td><td>Alto</td><td>Estable</td><td>Malo</td><td>Baja</td><td><span class="badge badge-yes">Sí</span></td></tr>
+                        <tr><td>3</td><td>Medio</td><td>Estable</td><td>Bueno</td><td>Baja</td><td><span class="badge badge-no">No</span></td></tr>
+                        <tr><td>4</td><td>Bajo</td><td>Temporal</td><td>Bueno</td><td>Alta</td><td><span class="badge badge-yes">Sí</span></td></tr>
+                        <tr><td>5</td><td>Bajo</td><td>Temporal</td><td>Malo</td><td>Alta</td><td><span class="badge badge-no">No</span></td></tr>
+                        <tr><td>6</td><td>Alto</td><td>Temporal</td><td>Bueno</td><td>Baja</td><td><span class="badge badge-yes">Sí</span></td></tr>
+                        <tr><td>7</td><td>Medio</td><td>Estable</td><td>Malo</td><td>Alta</td><td><span class="badge badge-no">No</span></td></tr>
+                        <tr><td>8</td><td>Alto</td><td>Estable</td><td>Bueno</td><td>Baja</td><td><span class="badge badge-yes">Sí</span></td></tr>
+                        <tr><td>9</td><td>Bajo</td><td>Estable</td><td>Bueno</td><td>Alta</td><td><span class="badge badge-yes">Sí</span></td></tr>
+                        <tr><td>10</td><td>Medio</td><td>Temporal</td><td>Malo</td><td>Alta</td><td><span class="badge badge-no">No</span></td></tr>
+                        <tr><td>11</td><td>Alto</td><td>Temporal</td><td>Malo</td><td>Alta</td><td><span class="badge badge-no">No</span></td></tr>
+                        <tr><td>12</td><td>Bajo</td><td>Temporal</td><td>Malo</td><td>Baja</td><td><span class="badge badge-yes">Sí</span></td></tr>
+                        <tr><td>13</td><td>Medio</td><td>Estable</td><td>Bueno</td><td>Alta</td><td><span class="badge badge-yes">Sí</span></td></tr>
+                        <tr><td>14</td><td>Bajo</td><td>Estable</td><td>Malo</td><td>Alta</td><td><span class="badge badge-yes">Sí</span></td></tr>
+                        <tr><td>15</td><td>Alto</td><td>Estable</td><td>Bueno</td><td>Baja</td><td><span class="badge badge-yes">Sí</span></td></tr>
+                    </tbody>
+                </table>
+            </div>
+            
+            <div class="slide-footer">
+                <span>Dataset de Entrada</span>
+                <span>Diapositiva 2</span>
+            </div>
+        </div>
+
+        <!-- SLIDE 3: CALCULATIONS -->
+        <div class="slide" id="slide-3">
+            <div class="slide-header">
+                <h2>Cálculo de Entropía y Ganancia de Información</h2>
+                <div class="subtitle">Detalle de Entropía y Ganancia por Atributo</div>
+            </div>
+
+            <div class="entropy-section">
+                <div class="entropy-header">
+                    <span class="entropy-title">Entropía Total H(S)</span>
+                    <div>
+                        <span class="badge badge-yes">Sí: 10</span>
+                        <span class="badge badge-no">No: 5</span>
+                        <span class="badge badge-neutral">Total: 15</span>
+                    </div>
+                </div>
+                <div class="math-block">
+                    H(S) = −(10/15) &middot; log₂(10/15) − (5/15) &middot; log₂(5/15) = <span style="color: var(--accent);">0.9183 bits</span>
+                </div>
+            </div>
+
+            <div class="attributes-grid">
+                <!-- INGRESO -->
+                <div class="attribute-card">
+                    <div class="attribute-card-header">
+                        <span class="attribute-name">Atributo: Ingreso</span>
+                        <span class="gain-badge">Ganancia: 0.3783</span>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr><th>Valor</th><th>Sí</th><th>No</th><th>Total</th><th>H(&middot;)</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>Alto</td><td>6</td><td>0</td><td>6</td><td>0.0000</td></tr>
+                            <tr><td>Medio</td><td>3</td><td>2</td><td>5</td><td>0.9710</td></tr>
+                            <tr><td>Bajo</td><td>1</td><td>3</td><td>4</td><td>0.8113</td></tr>
+                            <td colspan="5" style="padding:0; height:1px; background-color:var(--border);"></td>
+                            <tr class="summary-row">
+                                <td colspan="4">H_prom = 0.5399</td>
+                                <td>G = 0.3783</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- EMPLEO -->
+                <div class="attribute-card">
+                    <div class="attribute-card-header">
+                        <span class="attribute-name">Atributo: Empleo</span>
+                        <span class="gain-badge">Ganancia: 0.0598</span>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr><th>Valor</th><th>Sí</th><th>No</th><th>Total</th><th>H(&middot;)</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>Estable</td><td>7</td><td>2</td><td>9</td><td>0.7642</td></tr>
+                            <tr><td>Temporal</td><td>3</td><td>3</td><td>6</td><td>1.0000</td></tr>
+                            <td colspan="5" style="padding:0; height:1px; background-color:var(--border);"></td>
+                            <tr class="summary-row">
+                                <td colspan="4">H_prom = 0.8585</td>
+                                <td>G = 0.0598</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- HISTORIAL -->
+                <div class="attribute-card">
+                    <div class="attribute-card-header">
+                        <span class="attribute-name">Atributo: Historial</span>
+                        <span class="gain-badge">Ganancia: 0.2490</span>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr><th>Valor</th><th>Sí</th><th>No</th><th>Total</th><th>H(&middot;)</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>Bueno</td><td>8</td><td>1</td><td>9</td><td>0.5033</td></tr>
+                            <tr><td>Malo</td><td>2</td><td>4</td><td>6</td><td>0.9183</td></tr>
+                            <td colspan="5" style="padding:0; height:1px; background-color:var(--border);"></td>
+                            <tr class="summary-row">
+                                <td colspan="4">H_prom = 0.6692</td>
+                                <td>G = 0.2490</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- DEUDA -->
+                <div class="attribute-card" style="border: 1.5px solid var(--success); box-shadow: 0 4px 12px rgba(5,150,105,0.08);">
+                    <div class="attribute-card-header">
+                        <span class="attribute-name" style="color: var(--success);">Atributo: Deuda 🏆</span>
+                        <span class="gain-badge" style="background-color: var(--success-light); color: var(--success);">Ganancia: 0.5155</span>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr><th style="background-color: var(--success);">Valor</th><th style="background-color: var(--success);">Sí</th><th style="background-color: var(--success);">No</th><th style="background-color: var(--success);">Total</th><th style="background-color: var(--success);">H(&middot;)</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>Alta</td><td>2</td><td>5</td><td>7</td><td>0.8631</td></tr>
+                            <tr><td>Baja</td><td>8</td><td>0</td><td>8</td><td>0.0000</td></tr>
+                            <td colspan="5" style="padding:0; height:1px; background-color:var(--border);"></td>
+                            <tr class="summary-row" style="background-color: var(--success-light) !important;">
+                                <td colspan="4">H_prom = 0.4028</td>
+                                <td style="color: var(--success);">G = 0.5155</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="slide-footer">
+                <span>Análisis de Ganancia de Información</span>
+                <span>Diapositiva 3</span>
+            </div>
+        </div>
+
+        <!-- SLIDE 4: FINAL RESULT -->
+        <div class="slide" id="slide-4">
+            <div class="slide-header">
+                <h2>Selección del Nodo Raíz — Resultado Final</h2>
+                <div class="subtitle">Evaluación comparativa de atributos evaluados</div>
+            </div>
+
+            <div class="winner-card">
+                <div class="winner-icon">🏆</div>
+                <div class="winner-details">
+                    <h3>Atributo Raíz Seleccionado: DEUDA</h3>
+                    <p>Posee la <strong>mayor ganancia de información</strong> con un valor de <span class="math-inline" style="color: var(--accent); font-size:1.1em;">0.5155 bits</span>.</p>
+                </div>
+            </div>
+
+            <h3 style="font-size: 16px; margin-bottom: 12px; color: var(--primary);">Tabla de Clasificación Final</h3>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Rango</th>
+                            <th>Atributo</th>
+                            <th>Entropía Prom.</th>
+                            <th>Ganancia de Info.</th>
+                            <th>Decisión Final</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr class="highlight-row">
+                            <td>①</td>
+                            <td><strong>Deuda</strong></td>
+                            <td>0.4028</td>
+                            <td><strong>0.5155</strong></td>
+                            <td><span class="badge badge-yes">✓ NODO RAÍZ</span></td>
+                        </tr>
+                        <tr>
+                            <td>②</td>
+                            <td>Ingreso</td>
+                            <td>0.5399</td>
+                            <td>0.3783</td>
+                            <td><span class="badge badge-neutral">2° nivel</span></td>
+                        </tr>
+                        <tr>
+                            <td>③</td>
+                            <td>Historial</td>
+                            <td>0.6692</td>
+                            <td>0.2490</td>
+                            <td><span class="badge badge-neutral">2° nivel</span></td>
+                        </tr>
+                        <tr>
+                            <td>④</td>
+                            <td>Empleo</td>
+                            <td>0.8585</td>
+                            <td>0.0598</td>
+                            <td style="color: var(--text-muted); font-style: italic;">menor ganancia</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="slide-footer">
+                <span>Resultado del Algoritmo ID3</span>
+                <span>Diapositiva 4</span>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        let currentSlide = 1;
+        const totalSlides = 4;
+
+        function updateSlideUI() {
+            // Hide all slides
+            for(let i = 1; i <= totalSlides; i++) {
+                const el = document.getElementById('slide-' + i);
+                if(el) el.classList.remove('active');
+            }
+            
+            // Show active slide
+            const activeEl = document.getElementById('slide-' + currentSlide);
+            if(activeEl) activeEl.classList.add('active');
+
+            // Update counter
+            document.getElementById('slide-indicator').innerText = 'Diapositiva ' + currentSlide + ' de ' + totalSlides;
+
+            // Enable/disable buttons
+            document.getElementById('btn-prev').disabled = (currentSlide === 1);
+            document.getElementById('btn-next').disabled = (currentSlide === totalSlides);
+            
+            // Style disabled buttons
+            document.getElementById('btn-prev').style.opacity = (currentSlide === 1) ? '0.5' : '1';
+            document.getElementById('btn-next').style.opacity = (currentSlide === totalSlides) ? '0.5' : '1';
+        }
+
+        function changeSlide(direction) {
+            currentSlide += direction;
+            if (currentSlide < 1) currentSlide = 1;
+            if (currentSlide > totalSlides) currentSlide = totalSlides;
+            updateSlideUI();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function setMode(mode) {
+            if(mode === 'scroll') {
+                document.body.classList.remove('mode-presentation');
+                document.body.classList.add('mode-scroll');
+                document.getElementById('mode-scroll').classList.add('btn-active');
+                document.getElementById('mode-pres').classList.remove('btn-active');
+                document.getElementById('btn-prev').style.display = 'none';
+                document.getElementById('btn-next').style.display = 'none';
+                document.getElementById('slide-indicator').style.display = 'none';
+            } else {
+                document.body.classList.remove('mode-scroll');
+                document.body.classList.add('mode-presentation');
+                document.getElementById('mode-pres').classList.add('btn-active');
+                document.getElementById('mode-scroll').classList.remove('btn-active');
+                document.getElementById('btn-prev').style.display = 'block';
+                document.getElementById('btn-next').style.display = 'block';
+                document.getElementById('slide-indicator').style.display = 'block';
+                updateSlideUI();
+            }
+        }
+
+        // Initialize UI
+        updateSlideUI();
+
+        // Support arrow keys for slide navigation
+        document.addEventListener('keydown', function(event) {
+            if (document.body.classList.contains('mode-presentation')) {
+                if (event.key === 'ArrowRight' || event.key === ' ') {
+                    if (currentSlide < totalSlides) changeSlide(1);
+                } else if (event.key === 'ArrowLeft') {
+                    if (currentSlide > 1) changeSlide(-1);
+                }
+            }
+        });
+    </script>
+</body>
+</html>
+"""
+
+with open("arbol_decision_id3.html", "w", encoding="utf-8") as f:
+    f.write(html_content)
+
+print("File generated successfully.")
